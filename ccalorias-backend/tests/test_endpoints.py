@@ -1,11 +1,14 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import httpx
+
 import pytest
 from bson import ObjectId
 from fastapi.testclient import TestClient
 
 import main
+from google.genai import errors as genai_errors
 
 
 class ColeccionUsuariosFalsa:
@@ -235,3 +238,102 @@ def test_analisis_foto_sin_comida_no_guarda_registro(
     assert respuesta.status_code == 422
     subir.assert_not_awaited()
     assert registros.documentos == []
+
+
+
+def test_analisis_foto_gemini_limite_de_uso_devuelve_429(
+    cliente, entorno_foto, monkeypatch
+):
+    registros, subir, generar = entorno_foto
+    generar.side_effect = genai_errors.ClientError(
+        429,
+        {"error": {"message": "rate limit"}},
+        None,
+    )
+    jpeg = bytes.fromhex("ffd8ffe0") + b"contenido"
+
+    respuesta = cliente.post(
+        "/analisis/foto",
+        files={"foto": ("comida.jpg", jpeg, "image/jpeg")},
+    )
+
+    assert respuesta.status_code == 429
+    assert respuesta.headers["retry-after"] == "60"
+    assert registros.documentos == []
+    subir.assert_not_awaited()
+
+
+def test_analisis_foto_gemini_rechaza_imagen_con_400(
+    cliente, entorno_foto
+):
+    registros, subir, generar = entorno_foto
+    generar.side_effect = genai_errors.ClientError(
+        400,
+        {"error": {"message": "invalid image"}},
+        None,
+    )
+    jpeg = bytes.fromhex("ffd8ffe0") + b"contenido"
+
+    respuesta = cliente.post(
+        "/analisis/foto",
+        files={"foto": ("comida.jpg", jpeg, "image/jpeg")},
+    )
+
+    assert respuesta.status_code == 422
+    assert registros.documentos == []
+    subir.assert_not_awaited()
+
+
+def test_analisis_foto_error_de_api_key_devuelve_503(
+    cliente, entorno_foto
+):
+    registros, subir, generar = entorno_foto
+    generar.side_effect = genai_errors.ClientError(
+        400,
+        {"error": {"message": "API key invalid"}},
+        None,
+    )
+    jpeg = bytes.fromhex("ffd8ffe0") + b"contenido"
+
+    respuesta = cliente.post(
+        "/analisis/foto",
+        files={"foto": ("comida.jpg", jpeg, "image/jpeg")},
+    )
+
+    assert respuesta.status_code == 503
+    assert registros.documentos == []
+    subir.assert_not_awaited()
+
+
+def test_analisis_foto_error_de_conexion_devuelve_504(
+    cliente, entorno_foto
+):
+    registros, subir, generar = entorno_foto
+    generar.side_effect = httpx.ConnectError("connection failed")
+    jpeg = bytes.fromhex("ffd8ffe0") + b"contenido"
+
+    respuesta = cliente.post(
+        "/analisis/foto",
+        files={"foto": ("comida.jpg", jpeg, "image/jpeg")},
+    )
+
+    assert respuesta.status_code == 504
+    assert registros.documentos == []
+    subir.assert_not_awaited()
+
+
+def test_analisis_foto_respuesta_invalida_de_gemini_devuelve_502(
+    cliente, entorno_foto
+):
+    registros, subir, generar = entorno_foto
+    generar.return_value.text = "esto no es JSON"
+    jpeg = bytes.fromhex("ffd8ffe0") + b"contenido"
+
+    respuesta = cliente.post(
+        "/analisis/foto",
+        files={"foto": ("comida.jpg", jpeg, "image/jpeg")},
+    )
+
+    assert respuesta.status_code == 502
+    assert registros.documentos == []
+    subir.assert_not_awaited()
