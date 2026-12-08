@@ -1,7 +1,7 @@
-ast = __import__("ast")
-json = __import__("json")
-sys = __import__("sys")
-Path = __import__("pathlib").Path
+import ast
+import json
+import sys
+from pathlib import Path
 
 
 RUTAS = {
@@ -68,14 +68,14 @@ def main():
             f"ramas: {branch_percent:.1f}% "
             f"({len(covered_arcs)}/{len(branch_arcs)})"
         )
-        if line_percent < 80:
+        if line_percent < 80 or branch_percent < 80:
             failed.append(label)
 
     if failed:
         print("No se alcanzó el 80% en: " + ", ".join(failed))
         return 1
 
-    print("Los tres endpoints alcanzan al menos 80% de cobertura de líneas.")
+    print("Los tres endpoints alcanzan al menos 80% de cobertura de líneas y ramas.")
     return 0
 
 
