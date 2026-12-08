@@ -3,7 +3,6 @@ import json
 import sys
 from pathlib import Path
 
-
 RUTAS = {
     "Registro": "registrar_usuario",
     "Login": "login_usuario",
