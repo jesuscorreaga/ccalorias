@@ -1,7 +1,7 @@
 import ast
 import json
-import sys
 from pathlib import Path
+import sys
 
 
 RUTAS = {
