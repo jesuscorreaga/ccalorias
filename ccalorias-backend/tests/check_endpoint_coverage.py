@@ -1,7 +1,7 @@
-import ast
-import json
-import sys
-from pathlib import Path
+ast = __import__("ast")
+json = __import__("json")
+sys = __import__("sys")
+Path = __import__("pathlib").Path
 
 
 RUTAS = {
