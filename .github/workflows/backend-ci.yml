@@ -49,4 +49,4 @@ jobs:
         run: ruff check --select E,F,W,I,B,UP --ignore E501 .
 
       - name: Run tests with branch coverage
-        run: pytest --cov=main --cov-branch --cov-report=term-missing -q
+        run: pytest --cov=main --cov-branch --cov-report=term-missing --cov-fail-under=80 -q
