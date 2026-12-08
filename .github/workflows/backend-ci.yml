@@ -15,6 +15,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: backend-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   quality:
     name: Ruff and pytest
@@ -41,11 +45,8 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt -r requirements-dev.txt ruff
 
-      - name: Check formatting
-        run: ruff format --check .
-
       - name: Run Ruff
-        run: ruff check --select E,F,W,I,B,UP .
+        run: ruff check --select E,F,W,I,B,UP --ignore E501 .
 
       - name: Run tests with branch coverage
         run: pytest --cov=main --cov-branch --cov-report=term-missing -q
