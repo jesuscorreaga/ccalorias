@@ -30,23 +30,25 @@ def entorno_analisis(monkeypatch):
     monkeypatch.setattr(main, "subir_foto", AsyncMock())
 
     main.app.dependency_overrides[main.get_usuario_actual] = lambda: usuario
-    yield usuario, registros
+    yield registros
     main.app.dependency_overrides.pop(main.get_usuario_actual, None)
 
 
 def crear_error_503():
-    # Construimos una excepción real del tipo que captura generar_con_reintentos,
+    # Creamos una excepción del tipo que captura generar_con_reintentos,
     # sin depender de una respuesta HTTP real de Google.
-    error = genai_errors.ServerError.__new__(genai_errors.ServerError)
-    Exception.__init__(error, "503 Service Unavailable")
-    return error
+    return genai_errors.ServerError(
+        503,
+        {"error": {"message": "503 Service Unavailable"}},
+        None,
+    )
 
 
 def test_cp24_gemini_503_tres_veces_no_guarda_registro(
     entorno_analisis,
     monkeypatch,
 ):
-    _, registros = entorno_analisis
+    registros = entorno_analisis
     generar_contenido = AsyncMock(
         side_effect=[crear_error_503(), crear_error_503(), crear_error_503()]
     )
@@ -59,10 +61,12 @@ def test_cp24_gemini_503_tres_veces_no_guarda_registro(
     )
     monkeypatch.setattr(main.asyncio, "sleep", dormir)
 
+    # Cabecera JPEG mínima reconocible por detectar_tipo_imagen().
+    imagen_jpeg = bytes.fromhex("ffd8ffe0") + b"contenido"
     cliente = TestClient(main.app)
     respuesta = cliente.post(
         "/analisis/foto",
-        files={"foto": ("comida.jpg", b"\\xff\\xd8\\xff\\xe0contenido", "image/jpeg")},
+        files={"foto": ("comida.jpg", imagen_jpeg, "image/jpeg")},
     )
 
     assert respuesta.status_code == 503
