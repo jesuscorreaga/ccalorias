@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -15,11 +16,23 @@ class ColeccionUsuariosFalsa:
         self.documentos = list(documentos or [])
 
     async def find_one(self, filtro, collation=None):
+        if "_id" in filtro:
+            return next(
+                (doc for doc in self.documentos if doc["_id"] == filtro["_id"]),
+                None,
+            )
         email = filtro["email"].lower()
         return next(
             (doc for doc in self.documentos if doc["email"].lower() == email),
             None,
         )
+
+    async def update_one(self, filtro, actualizacion):
+        usuario = await self.find_one(filtro)
+        if usuario is None:
+            return SimpleNamespace(matched_count=0)
+        usuario.update(actualizacion["$set"])
+        return SimpleNamespace(matched_count=1)
 
     async def insert_one(self, documento):
         documento = dict(documento)
@@ -28,12 +41,59 @@ class ColeccionUsuariosFalsa:
         return SimpleNamespace(inserted_id=documento["_id"])
 
 
+class CursorFalso:
+    def __init__(self, documentos):
+        self.documentos = documentos
+
+    def sort(self, campo, orden):
+        self.documentos.sort(
+            key=lambda documento: documento[campo],
+            reverse=orden < 0,
+        )
+        return self
+
+    def __aiter__(self):
+        self.indice = 0
+        return self
+
+    async def __anext__(self):
+        if self.indice >= len(self.documentos):
+            raise StopAsyncIteration
+        documento = self.documentos[self.indice]
+        self.indice += 1
+        return documento
+
+
+class ResultadoAgregadoFalso:
+    def __init__(self, resultado):
+        self.resultado = resultado
+
+    async def to_list(self, limite):
+        return self.resultado[:limite]
+
+
 class ColeccionRegistrosFalsa:
-    def __init__(self):
-        self.documentos = []
+    def __init__(self, documentos=None, agregado=None):
+        self.documentos = list(documentos or [])
+        self.agregado = agregado
 
     async def insert_one(self, documento):
         self.documentos.append(documento)
+
+    def find(self, filtro):
+        return CursorFalso(
+            [
+                documento
+                for documento in self.documentos
+                if documento["usuario_id"] == filtro["usuario_id"]
+                and filtro["fecha_hora"]["$gte"]
+                <= documento["fecha_hora"]
+                < filtro["fecha_hora"]["$lt"]
+            ]
+        )
+
+    def aggregate(self, pipeline):
+        return ResultadoAgregadoFalso(self.agregado or [])
 
 
 @pytest.fixture
@@ -336,3 +396,200 @@ def test_analisis_foto_respuesta_invalida_de_gemini_devuelve_502(
     assert respuesta.status_code == 502
     assert registros.documentos == []
     subir.assert_not_awaited()
+
+
+
+def test_usuario_actual_rechaza_token_invalido(cliente, monkeypatch):
+    monkeypatch.setattr(
+        main,
+        "db",
+        SimpleNamespace(usuarios=ColeccionUsuariosFalsa()),
+    )
+
+    respuesta = cliente.get(
+        "/registros",
+        headers={"Authorization": "Bearer token-invalido"},
+    )
+
+    assert respuesta.status_code == 401
+    assert respuesta.json()["detail"] == "Token inválido o expirado"
+
+
+def test_usuario_actual_rechaza_usuario_que_ya_no_existe(cliente, monkeypatch):
+    monkeypatch.setattr(
+        main,
+        "db",
+        SimpleNamespace(usuarios=ColeccionUsuariosFalsa()),
+    )
+    token = main.crear_token(str(ObjectId()))
+
+    respuesta = cliente.get(
+        "/registros",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert respuesta.status_code == 401
+    assert respuesta.json()["detail"] == "Usuario no encontrado"
+
+
+def test_listar_registros_devuelve_solo_registros_del_usuario(cliente, monkeypatch):
+    usuario_id = ObjectId()
+    otro_usuario_id = ObjectId()
+    usuario = {"_id": usuario_id, "meta_calorias_diaria": 2000}
+    ahora = datetime.now(UTC)
+    registro = {
+        "_id": ObjectId(),
+        "usuario_id": usuario_id,
+        "calorias_estimadas": 350,
+        "alimentos_detectados": [
+            {"nombre": "huevo", "cantidad_estimada": "2 unidades", "calorias": 350}
+        ],
+        "foto_url": "https://cdn.example/foto.jpg",
+        "fecha_hora": ahora,
+    }
+    otro_registro = {
+        **registro,
+        "_id": ObjectId(),
+        "usuario_id": otro_usuario_id,
+    }
+    registros = ColeccionRegistrosFalsa([registro, otro_registro])
+    monkeypatch.setattr(
+        main,
+        "db",
+        SimpleNamespace(
+            usuarios=ColeccionUsuariosFalsa([usuario]),
+            registros_comida=registros,
+        ),
+    )
+    token = main.crear_token(str(usuario_id))
+
+    respuesta = cliente.get(
+        "/registros",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert respuesta.status_code == 200
+    datos = respuesta.json()
+    assert len(datos) == 1
+    assert datos[0]["id"] == str(registro["_id"])
+    assert datos[0]["calorias_estimadas"] == 350
+    assert datos[0]["foto_url"] == "https://cdn.example/foto.jpg"
+
+
+def test_resumen_hoy_calcula_calorias_consumidas_y_restantes(
+    cliente, monkeypatch
+):
+    usuario_id = ObjectId()
+    usuario = {"_id": usuario_id, "meta_calorias_diaria": 2000}
+    registros = ColeccionRegistrosFalsa(
+        agregado=[{"_id": None, "total": 750, "cantidad": 2}]
+    )
+    monkeypatch.setattr(
+        main,
+        "db",
+        SimpleNamespace(
+            usuarios=ColeccionUsuariosFalsa([usuario]),
+            registros_comida=registros,
+        ),
+    )
+    token = main.crear_token(str(usuario_id))
+
+    respuesta = cliente.get(
+        "/resumen/hoy",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert respuesta.status_code == 200
+    assert respuesta.json()["calorias_consumidas"] == 750
+    assert respuesta.json()["calorias_restantes"] == 1250
+    assert respuesta.json()["cantidad_comidas"] == 2
+
+
+def test_resumen_hoy_sin_registros_devuelve_cero(cliente, monkeypatch):
+    usuario_id = ObjectId()
+    usuario = {"_id": usuario_id, "meta_calorias_diaria": 2000}
+    monkeypatch.setattr(
+        main,
+        "db",
+        SimpleNamespace(
+            usuarios=ColeccionUsuariosFalsa([usuario]),
+            registros_comida=ColeccionRegistrosFalsa(),
+        ),
+    )
+    token = main.crear_token(str(usuario_id))
+
+    respuesta = cliente.get(
+        "/resumen/hoy",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert respuesta.status_code == 200
+    assert respuesta.json()["calorias_consumidas"] == 0
+    assert respuesta.json()["calorias_restantes"] == 2000
+    assert respuesta.json()["cantidad_comidas"] == 0
+
+
+def test_actualizar_meta_calorias_modifica_usuario(cliente, usuarios):
+    usuario_id = ObjectId()
+    usuarios.documentos.append(
+        {
+            "_id": usuario_id,
+            "email": "ana@correo.com",
+            "meta_calorias_diaria": 2000,
+        }
+    )
+    token = main.crear_token(str(usuario_id))
+
+    respuesta = cliente.patch(
+        "/usuario/meta",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"meta_calorias_diaria": 1800},
+    )
+
+    assert respuesta.status_code == 200
+    assert respuesta.json()["meta_calorias_diaria"] == 1800
+    assert usuarios.documentos[0]["meta_calorias_diaria"] == 1800
+
+
+def test_actualizar_meta_calorias_rechaza_usuario_inexistente(cliente, monkeypatch):
+    usuario_id = ObjectId()
+    usuarios = ColeccionUsuariosFalsa()
+    monkeypatch.setattr(
+        main,
+        "db",
+        SimpleNamespace(usuarios=usuarios),
+    )
+    token = main.crear_token(str(usuario_id))
+
+    respuesta = cliente.patch(
+        "/usuario/meta",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"meta_calorias_diaria": 1800},
+    )
+
+    assert respuesta.status_code == 401
+    assert respuesta.json()["detail"] == "Usuario no encontrado"
+
+
+@pytest.mark.parametrize("meta", [799, 6001])
+def test_actualizar_meta_calorias_rechaza_valores_fuera_de_rango(
+    cliente, usuarios, meta
+):
+    usuario_id = ObjectId()
+    usuarios.documentos.append(
+        {
+            "_id": usuario_id,
+            "email": "ana@correo.com",
+            "meta_calorias_diaria": 2000,
+        }
+    )
+    token = main.crear_token(str(usuario_id))
+
+    respuesta = cliente.patch(
+        "/usuario/meta",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"meta_calorias_diaria": meta},
+    )
+
+    assert respuesta.status_code == 422
+    assert usuarios.documentos[0]["meta_calorias_diaria"] == 2000
