@@ -74,3 +74,37 @@ def test_cp24_gemini_503_tres_veces_no_guarda_registro(
     assert dormir.await_count == 2
     assert registros.documentos == []
     main.subir_foto.assert_not_awaited()
+
+
+
+@pytest.mark.asyncio
+async def test_generar_con_reintentos_se_recupera_despues_de_un_503(monkeypatch):
+    respuesta_correcta = SimpleNamespace(text="respuesta válida")
+    generar = AsyncMock(side_effect=[crear_error_503(), respuesta_correcta])
+    dormir = AsyncMock()
+    monkeypatch.setattr(
+        main.genai_client.aio.models,
+        "generate_content",
+        generar,
+    )
+    monkeypatch.setattr(main.asyncio, "sleep", dormir)
+
+    respuesta = await main.generar_con_reintentos(
+        contents=["contenido"],
+        config={},
+        intentos=3,
+    )
+
+    assert respuesta is respuesta_correcta
+    assert generar.await_count == 2
+    dormir.assert_awaited_once_with(2)
+
+
+@pytest.mark.asyncio
+async def test_generar_con_reintentos_rechaza_cero_intentos():
+    with pytest.raises(ValueError, match="al menos 1"):
+        await main.generar_con_reintentos(
+            contents=["contenido"],
+            config={},
+            intentos=0,
+        )
