@@ -120,6 +120,9 @@ No inventes alimentos.
 
 
 async def generar_con_reintentos(contents, config, intentos=3):
+    if intentos < 1:
+        raise ValueError("intentos debe ser al menos 1")
+
     for intento in range(intentos):
         try:
             return await genai_client.aio.models.generate_content(
