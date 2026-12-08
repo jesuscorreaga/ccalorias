@@ -280,13 +280,18 @@ def test_analisis_foto_rechaza_archivo_antes_de_llamar_gemini(
     assert registros.documentos == []
 
 
-def test_analisis_foto_sin_comida_no_guarda_registro(
-    cliente, entorno_foto, monkeypatch
+@pytest.mark.parametrize(
+    "respuesta_gemini",
+    [
+        '{"contiene_comida": false, "alimentos": [], "calorias_totales": 0}',
+        '{"contiene_comida": true, "alimentos": [], "calorias_totales": 0}',
+    ],
+)
+def test_analisis_foto_sin_alimentos_no_guarda_registro(
+    cliente, entorno_foto, respuesta_gemini
 ):
     registros, subir, generar = entorno_foto
-    generar.return_value.text = (
-        '{"contiene_comida": false, "alimentos": [], "calorias_totales": 0}'
-    )
+    generar.return_value.text = respuesta_gemini
     jpeg = bytes.fromhex("ffd8ffe0") + b"contenido"
 
     respuesta = cliente.post(
