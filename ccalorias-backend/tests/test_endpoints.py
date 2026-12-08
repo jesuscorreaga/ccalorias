@@ -2,13 +2,12 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import httpx
-
 import pytest
 from bson import ObjectId
 from fastapi.testclient import TestClient
+from google.genai import errors as genai_errors
 
 import main
-from google.genai import errors as genai_errors
 
 
 class ColeccionUsuariosFalsa:
