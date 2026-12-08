@@ -593,3 +593,53 @@ def test_actualizar_meta_calorias_rechaza_valores_fuera_de_rango(
 
     assert respuesta.status_code == 422
     assert usuarios.documentos[0]["meta_calorias_diaria"] == 2000
+
+
+
+def test_endpoint_raiz_responde_estado_ok(cliente):
+    respuesta = cliente.get("/")
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == {"status": "ok"}
+
+
+def test_health_db_confirma_conexion(cliente, monkeypatch):
+    ping = AsyncMock()
+    monkeypatch.setattr(main, "db", SimpleNamespace(command=ping))
+
+    respuesta = cliente.get("/health/db")
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == {"mongo": "conectado"}
+    ping.assert_awaited_once_with("ping")
+
+
+def test_actualizar_meta_devuelve_404_si_usuario_desaparece_durante_actualizacion(
+    cliente, monkeypatch
+):
+    usuario_id = ObjectId()
+    usuario = {
+        "_id": usuario_id,
+        "email": "ana@correo.com",
+        "meta_calorias_diaria": 2000,
+    }
+
+    class ColeccionConCarrera(ColeccionUsuariosFalsa):
+        async def update_one(self, filtro, actualizacion):
+            return SimpleNamespace(matched_count=0)
+
+    monkeypatch.setattr(
+        main,
+        "db",
+        SimpleNamespace(usuarios=ColeccionConCarrera([usuario])),
+    )
+    token = main.crear_token(str(usuario_id))
+
+    respuesta = cliente.patch(
+        "/usuario/meta",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"meta_calorias_diaria": 1800},
+    )
+
+    assert respuesta.status_code == 404
+    assert respuesta.json()["detail"] == "Usuario no encontrado"
