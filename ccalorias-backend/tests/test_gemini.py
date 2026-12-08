@@ -37,9 +37,11 @@ def entorno_analisis(monkeypatch):
 def crear_error_503():
     # Creamos una excepción del tipo que captura generar_con_reintentos,
     # sin depender de una respuesta HTTP real de Google.
-    error = genai_errors.ServerError.__new__(genai_errors.ServerError)
-    Exception.__init__(error, "503 Service Unavailable")
-    return error
+    return genai_errors.ServerError(
+        503,
+        {"error": {"message": "503 Service Unavailable"}},
+        None,
+    )
 
 
 def test_cp24_gemini_503_tres_veces_no_guarda_registro(
