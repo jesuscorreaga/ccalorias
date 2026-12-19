@@ -1,8 +1,8 @@
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AppTabs from '@/components/app-tabs';
 import { Colors } from '@/constants/theme';
 import { ThemePreferenceProvider } from '@/hooks/theme-preference';
@@ -23,6 +23,11 @@ function AppShell() {
   const colors = Colors[scheme];
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
 
+  // Oculta la pantalla de inicio cuando la app ya está lista
+  useEffect(() => {
+    SplashScreen.hideAsync();
+  }, []);
+
   // Tema de navegación con nuestra paleta (evita fondos blancos/negros por defecto)
   const navTheme = {
     ...base,
@@ -39,7 +44,6 @@ function AppShell() {
   return (
     <ThemeProvider value={navTheme}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <AnimatedSplashOverlay />
       <AppTabs />
     </ThemeProvider>
   );
