@@ -21,9 +21,11 @@ import { useSesionEnFoco } from "@/hooks/use-sesion-en-foco";
 import { useTheme } from "@/hooks/use-theme";
 import {
   type AnalisisFoto,
-  borrarToken,
+  cerrarSesionManual,
+  notarSesionPerdida,
   obtenerResumenHoy,
   type ResumenDiario,
+  tomarAvisoSesion,
 } from "@/lib/api";
 import { analizarFoto, MENSAJE_SIN_COMIDA } from "@/lib/analisis";
 
@@ -38,6 +40,8 @@ export default function HomeScreen() {
   const cameraRef = useRef<CameraView>(null);
   const [resumen, setResumen] = useState<ResumenDiario | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Aviso en el login, por ejemplo "Tu sesión venció"
+  const [avisoLogin, setAvisoLogin] = useState<string | null>(null);
   const primerFoco = useRef(true);
   const yaPidioPermiso = useRef(false);
   // Número de sesión: sube cada vez que se cierra. Sirve para ignorar
@@ -47,6 +51,8 @@ export default function HomeScreen() {
   // Cada vez que se abre esta pestaña revisa si hay sesión (por si se cerró o
   // venció desde el historial) y actualiza el resumen del día.
   const { listo } = useSesionEnFoco((token) => {
+    // El token desapareció (venció en otra pantalla o se borró a mano)
+    if (!token && autenticado) notarSesionPerdida();
     setAutenticado(!!token);
     if (token && !primerFoco.current) cargarResumen();
     primerFoco.current = false;
@@ -82,6 +88,7 @@ export default function HomeScreen() {
       setAnalisis(null);
       setError(null);
       setCargando(false);
+      setAvisoLogin(tomarAvisoSesion());
     }
   }, [autenticado]);
 
@@ -110,7 +117,7 @@ export default function HomeScreen() {
   }
 
   async function cerrarSesion() {
-    await borrarToken();
+    await cerrarSesionManual();
     setAutenticado(false);
   }
 
@@ -163,7 +170,15 @@ export default function HomeScreen() {
     }
 
     if (!autenticado) {
-      return <LoginForm onSuccess={() => setAutenticado(true)} />;
+      return (
+        <LoginForm
+          aviso={avisoLogin}
+          onSuccess={() => {
+            setAvisoLogin(null);
+            setAutenticado(true);
+          }}
+        />
+      );
     }
 
     if (!permission) {

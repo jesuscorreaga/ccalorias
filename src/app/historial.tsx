@@ -4,7 +4,7 @@ import { StyleSheet, View } from "react-native";
 
 import { PantallaDiario } from "@/components/diario/pantalla-diario";
 import { useSesionEnFoco } from "@/hooks/use-sesion-en-foco";
-import { borrarToken, obtenerResumenHoy } from "@/lib/api";
+import { cerrarSesionManual, obtenerResumenHoy } from "@/lib/api";
 
 /**
  * Pestaña Historial: las comidas registradas, por día.
@@ -15,7 +15,11 @@ import { borrarToken, obtenerResumenHoy } from "@/lib/api";
  * para no enseñar datos del usuario anterior.
  */
 export default function HistorialScreen() {
-  const { clave, listo } = useSesionEnFoco();
+  const router = useRouter();
+  // Sin sesión (venció o se borró el token) se vuelve a Inicio, que muestra el login
+  const { clave, listo } = useSesionEnFoco((token) => {
+    if (!token) router.navigate("/");
+  });
 
   return (
     <View
@@ -39,15 +43,19 @@ function HistorialContenido() {
         .then((r) => {
           if (activo) setMetaKcal(r.meta_calorias_diaria);
         })
-        .catch(() => {});
+        .catch((e) => {
+          if (activo && e instanceof Error && e.message === "SESION_EXPIRADA") {
+            router.navigate("/");
+          }
+        });
       return () => {
         activo = false;
       };
-    }, []),
+    }, [router]),
   );
 
   async function cerrarSesion() {
-    await borrarToken();
+    await cerrarSesionManual();
     router.navigate("/"); // Inicio detecta que no hay sesión y muestra el login
   }
 

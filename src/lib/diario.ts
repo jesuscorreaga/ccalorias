@@ -1,7 +1,7 @@
 import {
   API_URL,
-  borrarToken,
   obtenerToken,
+  terminarSesionVencida,
   type AlimentoDetectado,
   type RegistroComida,
 } from "@/lib/api";
@@ -126,8 +126,7 @@ export async function obtenerRegistrosDia(dia: Date): Promise<RegistroComida[]> 
   const data = await res.json().catch(() => null);
 
   if (res.status === 401) {
-    await borrarToken();
-    throw new Error("SESION_EXPIRADA");
+    await terminarSesionVencida();
   }
   if (!res.ok) {
     throw new Error(
