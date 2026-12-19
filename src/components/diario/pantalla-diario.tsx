@@ -12,6 +12,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BarraMacro } from "@/components/diario/barra-macro";
+import { GraficaSemana } from "@/components/diario/grafica-semana";
 import { SelectorFecha } from "@/components/diario/selector-fecha";
 import { SelectorVista } from "@/components/diario/selector-vista";
 import { TarjetaComida } from "@/components/diario/tarjeta-comida";
@@ -320,6 +321,13 @@ export function PantallaDiario({
                     : grupos.map((g) => <TarjetaRegistro key={g.id} grupo={g} />)}
                 </>
               )}
+
+              {/* Últimos 7 días */}
+              <GraficaSemana
+                metaKcal={metaKcal}
+                refresco={reintento}
+                onSesionExpirada={onSesionExpirada}
+              />
 
               {/* Agua */}
               <TrackerAgua key={claveFecha(dia)} fecha={dia} />
