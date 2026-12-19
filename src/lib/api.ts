@@ -171,6 +171,8 @@ export type RegistroComida = {
   id: string;
   calorias_estimadas: number;
   alimentos_detectados: AlimentoDetectado[];
+  /** URL de la foto. Es null en los registros guardados antes de HU11. */
+  foto_url?: string | null;
   fecha_hora: string;
 };
 

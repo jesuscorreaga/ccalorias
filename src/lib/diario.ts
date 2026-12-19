@@ -37,6 +37,8 @@ export type GrupoRegistro = {
   comida: Comida;
   alimentos: AlimentoConMacros[];
   kcal: number;
+  /** Foto de la comida, o null si el registro no tiene. */
+  fotoUrl: string | null;
 };
 
 /**
@@ -149,6 +151,7 @@ export function gruposDeRegistros(registros: RegistroComida[]): GrupoRegistro[] 
         comida: comidaDeHora(r.fecha_hora),
         alimentos,
         kcal: alimentos.reduce((suma, a) => suma + (a.calorias ?? 0), 0),
+        fotoUrl: r.foto_url ?? null,
       };
     });
 }
