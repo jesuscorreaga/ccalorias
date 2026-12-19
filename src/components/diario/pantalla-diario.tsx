@@ -17,6 +17,7 @@ import { SelectorVista } from "@/components/diario/selector-vista";
 import { TarjetaComida } from "@/components/diario/tarjeta-comida";
 import { TarjetaRegistro } from "@/components/diario/tarjeta-registro";
 import { TrackerAgua } from "@/components/diario/tracker-agua";
+import { EditorMeta } from "@/components/editor-meta";
 import { ThemedText } from "@/components/themed-text";
 import { BotonGrande } from "@/components/ui/boton-grande";
 import { MedidorCalorias } from "@/components/ui/medidor-calorias";
@@ -42,6 +43,8 @@ import {
 type Props = {
   /** Meta diaria de calorías del usuario. */
   metaKcal: number;
+  /** Se llama cuando el usuario guarda una meta nueva. */
+  onMetaGuardada: (meta: number) => void;
   /** Abre la cámara para registrar una comida. */
   onAgregar: () => void;
   onCerrarSesion: () => void;
@@ -58,6 +61,7 @@ type VistaLista = "comidas" | "recientes";
  */
 export function PantallaDiario({
   metaKcal,
+  onMetaGuardada,
   onAgregar,
   onCerrarSesion,
   onSesionExpirada,
@@ -193,6 +197,12 @@ export function PantallaDiario({
                 styles.menu,
                 { backgroundColor: theme.backgroundElement, borderColor: theme.border },
               ]}>
+              <EditorMeta
+                meta={metaKcal}
+                onGuardada={onMetaGuardada}
+                onSesionExpirada={onSesionExpirada}
+              />
+              <View style={[styles.separadorMenu, { backgroundColor: theme.border }]} />
               <BotonGrande
                 titulo="Cerrar sesión"
                 variante="secundario"
@@ -245,6 +255,16 @@ export function PantallaDiario({
                     ? `Te pasaste por ${Math.abs(Math.round(restantes))} kcal`
                     : `Te quedan ${Math.round(restantes)} kcal`}
                 </ThemedText>
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Cambiar meta diaria"
+                  hitSlop={8}
+                  onPress={() => setMenu(true)}>
+                  <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700" }}>
+                    {`✏️ Meta: ${metaKcal} kcal · Cambiar`}
+                  </ThemedText>
+                </Pressable>
 
                 <View style={styles.macros}>
                   <BarraMacro
@@ -423,6 +443,10 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 16,
     borderWidth: 1,
+    gap: 12,
+  },
+  separadorMenu: {
+    height: 1,
   },
   centrado: {
     alignItems: "center",

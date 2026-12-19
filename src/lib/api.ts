@@ -192,3 +192,48 @@ export async function obtenerRegistrosHoy(): Promise<RegistroComida[]> {
   }
   return data;
 }
+
+// ---------------------------------------------------------------
+// Meta diaria (HU09)
+// ---------------------------------------------------------------
+
+/** Límites que acepta el backend en PATCH /usuario/meta. */
+export const META_MINIMA = 800;
+export const META_MAXIMA = 6000;
+
+/** Revisa la meta escrita. Devuelve el mensaje de error, o null si es válida. */
+export function validarMeta(texto: string): string | null {
+  const limpio = texto.trim();
+  if (!limpio) return "Escribe tu meta diaria de calorías";
+  if (!/^\d+$/.test(limpio)) return "La meta debe ser un número entero, sin puntos ni letras";
+  const valor = Number(limpio);
+  if (valor < META_MINIMA || valor > META_MAXIMA) {
+    return `La meta debe estar entre ${META_MINIMA} y ${META_MAXIMA} kcal`;
+  }
+  return null;
+}
+
+export async function cambiarMetaDiaria(meta: number): Promise<number> {
+  const token = await obtenerToken();
+  const res = await fetchConTimeout(`${API_URL}/usuario/meta`, {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ meta_calorias_diaria: meta }),
+  });
+  const data = await res.json().catch(() => null);
+
+  if (res.status === 401) {
+    await borrarToken();
+    throw new Error("SESION_EXPIRADA");
+  }
+  if (res.status === 422) {
+    throw new Error(`La meta debe estar entre ${META_MINIMA} y ${META_MAXIMA} kcal`);
+  }
+  if (!res.ok) {
+    throw new Error(mensajeDeError(data?.detail, "No se pudo guardar la meta"));
+  }
+  return data?.meta_calorias_diaria ?? meta;
+}

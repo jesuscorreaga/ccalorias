@@ -54,6 +54,7 @@ function HistorialContenido() {
   return (
     <PantallaDiario
       metaKcal={metaKcal}
+      onMetaGuardada={setMetaKcal}
       onAgregar={() => router.navigate("/")}
       onCerrarSesion={cerrarSesion}
       onSesionExpirada={() => router.navigate("/")}
