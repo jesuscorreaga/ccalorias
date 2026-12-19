@@ -159,7 +159,7 @@ Backend (`ccalorias-backend/.env`, plantilla en `.env.example`):
 | `GEMINI_API_KEY`                                                       | API key de Gemini                                                                                                            |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Almacenamiento de las fotos                                                                                                  |
 | `CORS_ORIGINS`                                                         | Orígenes que pueden llamar al backend desde el navegador, separados por comas. Opcional: por defecto `http://localhost:8081` |
-| `GOOGLE_CLIENT_ID`                                                     | ID de cliente web de Google Cloud, para el inicio de sesión con Google (HU13). Se pide al equipo, no se sube a Git            |
+| `GOOGLE_CLIENT_IDS`                                                    | IDs de cliente de Google Cloud aceptados (web, Android, iOS), separados por comas, para el inicio de sesión con Google (HU13). Se piden al equipo, no se suben a Git. `GOOGLE_CLIENT_ID` sigue funcionando para un solo ID |
 
 App (`.env.local` en la raíz, plantilla en `.env.example`):
 
@@ -167,6 +167,11 @@ App (`.env.local` en la raíz, plantilla en `.env.example`):
 | --------------------- | -------------------------------------------------------------------------------------------------------- |
 | `EXPO_PUBLIC_API_URL` | URL del backend. Cambiar de PC solo requiere cambiar este valor y reiniciar Expo con `npx expo start -c` |
 | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | Mismo ID de cliente web de Google, para el botón de inicio de sesión con Google (HU13). Se pide al equipo |
+| `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | IDs de cliente de Android e iOS. Solo hacen falta en la app instalada (development build) |
+
+### Inicio de sesión con Google y Expo Go
+
+El botón "Continuar con Google" funciona en el navegador (`w` en Expo). En Expo Go no funciona: después de elegir la cuenta, Google no deja volver a Expo Go. Allí el botón avisa que se entre con email y contraseña, en lugar de dejar la pantalla en blanco o cerrar la app. En el celular hace falta la app instalada (development build) con su ID de cliente de Android o iOS.
 
 `CORS_ORIGINS` solo afecta a la versión web de la app. Si abres la web desde otra dirección (por ejemplo `http://127.0.0.1:8081` o la IP del PC), agrégala separada por comas y reinicia el backend:
 
