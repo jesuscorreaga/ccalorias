@@ -47,6 +47,40 @@ function mensajeDeError(detail: unknown, porDefecto: string) {
   return typeof detail === "string" ? detail : porDefecto;
 }
 
+type ErrorValidacion = {
+  type?: string;
+  loc?: (string | number)[];
+  ctx?: { min_length?: number };
+};
+
+/**
+ * Cuando el registro falla con 422, FastAPI manda "detail" como una lista con
+ * un error por campo. Se arma un mensaje claro según el campo que falló
+ * (primero el email, después la contraseña).
+ */
+export function mensajeErrorRegistro(detail: unknown): string {
+  if (typeof detail === "string") return detail;
+  if (!Array.isArray(detail)) return "Datos inválidos, revisa el email";
+
+  const errores = detail as ErrorValidacion[];
+  const campo = (e: ErrorValidacion) => e.loc?.[e.loc.length - 1];
+
+  if (errores.some((e) => campo(e) === "email")) {
+    return "Datos inválidos, revisa el email";
+  }
+
+  const errorPassword = errores.find((e) => campo(e) === "password");
+  if (errorPassword) {
+    if (errorPassword.type === "string_too_short") {
+      const minimo = errorPassword.ctx?.min_length ?? 8;
+      return `La contraseña debe tener al menos ${minimo} caracteres`;
+    }
+    return "La contraseña es demasiado larga, usa una más corta";
+  }
+
+  return "Datos inválidos, revisa el email";
+}
+
 export async function login(email: string, password: string) {
   const res = await fetchConTimeout(`${API_URL}/auth/login`, {
     method: "POST",
@@ -87,7 +121,9 @@ export async function registrar(email: string, password: string) {
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     throw new Error(
-      mensajeDeError(data?.detail, "Datos inválidos, revisa el email"),
+      res.status === 422
+        ? mensajeErrorRegistro(data?.detail)
+        : mensajeDeError(data?.detail, "Datos inválidos, revisa el email"),
     );
   }
   await login(email, password);
