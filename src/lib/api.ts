@@ -43,6 +43,51 @@ export async function borrarToken() {
   await SecureStore.deleteItemAsync(TOKEN_KEY);
 }
 
+// ---------------------------------------------------------------
+// Fin de la sesión
+// ---------------------------------------------------------------
+
+export const MENSAJE_SESION_VENCIDA = "Tu sesión venció, inicia sesión de nuevo";
+
+// true cuando la sesión terminó sola (token vencido, inválido o borrado)
+let sesionVencida = false;
+// true cuando el usuario tocó "Cerrar sesión"
+let cierreManual = false;
+
+/**
+ * El servidor respondió 401: el token venció o no es válido.
+ * Borra el token y lanza SESION_EXPIRADA para que la pantalla vaya al login.
+ */
+export async function terminarSesionVencida(): Promise<never> {
+  sesionVencida = true;
+  await borrarToken();
+  throw new Error("SESION_EXPIRADA");
+}
+
+/** El usuario cerró sesión con el botón: no se muestra el aviso de sesión vencida. */
+export async function cerrarSesionManual() {
+  cierreManual = true;
+  sesionVencida = false;
+  await borrarToken();
+}
+
+/**
+ * El token desapareció mientras había sesión (por ejemplo, se borró de Local
+ * Storage). Si no fue el usuario con el botón, se trata como sesión vencida.
+ */
+export function notarSesionPerdida() {
+  if (!cierreManual) sesionVencida = true;
+  cierreManual = false;
+}
+
+/** Devuelve el aviso para la pantalla de login (una sola vez) o null. */
+export function tomarAvisoSesion(): string | null {
+  const aviso = sesionVencida ? MENSAJE_SESION_VENCIDA : null;
+  sesionVencida = false;
+  cierreManual = false;
+  return aviso;
+}
+
 function mensajeDeError(detail: unknown, porDefecto: string) {
   return typeof detail === "string" ? detail : porDefecto;
 }
@@ -130,8 +175,7 @@ export async function analizarFoto(uri: string): Promise<AnalisisFoto> {
   const data = await res.json().catch(() => null);
 
   if (res.status === 401) {
-    await borrarToken();
-    throw new Error("SESION_EXPIRADA");
+    await terminarSesionVencida();
   }
   if (!res.ok) {
     throw new Error(
@@ -157,8 +201,7 @@ export async function obtenerResumenHoy(): Promise<ResumenDiario> {
   const data = await res.json().catch(() => null);
 
   if (res.status === 401) {
-    await borrarToken();
-    throw new Error("SESION_EXPIRADA");
+    await terminarSesionVencida();
   }
   if (!res.ok) {
     throw new Error(
@@ -182,8 +225,7 @@ export async function obtenerRegistrosHoy(): Promise<RegistroComida[]> {
   const data = await res.json().catch(() => null);
 
   if (res.status === 401) {
-    await borrarToken();
-    throw new Error("SESION_EXPIRADA");
+    await terminarSesionVencida();
   }
   if (!res.ok) {
     throw new Error(

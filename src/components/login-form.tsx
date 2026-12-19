@@ -19,9 +19,11 @@ WebBrowser.maybeCompleteAuthSession();
 
 type Props = {
   onSuccess: () => void;
+  /** Mensaje informativo arriba del formulario, por ejemplo "Tu sesión venció". */
+  aviso?: string | null;
 };
 
-export function LoginForm({ onSuccess }: Props) {
+export function LoginForm({ onSuccess, aviso }: Props) {
   const theme = useTheme();
 
   const [modoRegistro, setModoRegistro] = useState(false);
@@ -119,6 +121,20 @@ export function LoginForm({ onSuccess }: Props) {
       <View style={styles.columna}>
         <Text style={[styles.titulo, { color: theme.primary }]}>Ccalorias</Text>
 
+        {aviso && !error ? (
+          <View
+            accessibilityRole="alert"
+            style={[
+              styles.aviso,
+              { backgroundColor: theme.backgroundElement, borderColor: theme.primary },
+            ]}
+          >
+            <Text style={[styles.avisoTexto, { color: theme.text }]}>
+              {`🔒 ${aviso}`}
+            </Text>
+          </View>
+        ) : null}
+
         <TextInput
           style={estiloInput}
           placeholder="Email"
@@ -215,6 +231,15 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     textAlign: "center",
     marginBottom: 24,
+  },
+  aviso: {
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 12,
+  },
+  avisoTexto: {
+    textAlign: "center",
+    fontWeight: "600",
   },
   input: {
     borderWidth: 2,
