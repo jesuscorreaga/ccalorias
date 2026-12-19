@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
 
 import { ListaAlimentos } from "@/components/diario/lista-alimentos";
+import { MiniaturaFoto } from "@/components/diario/miniatura-foto";
 import { ThemedText } from "@/components/themed-text";
 import { useTheme } from "@/hooks/use-theme";
 import type { GrupoRegistro } from "@/lib/diario";
@@ -45,7 +46,8 @@ export function TarjetaComida({ emoji, nombre, grupos, kcal }: Props) {
               i > 0 && { borderTopWidth: 1, borderTopColor: theme.border, paddingTop: 10 },
             ]}>
             <View style={styles.horaFila}>
-              <ThemedText type="smallBold" themeColor="textSecondary">
+              <MiniaturaFoto uri={g.fotoUrl} tamano={44} />
+              <ThemedText type="smallBold" themeColor="textSecondary" style={styles.hora}>
                 {g.hora}
               </ThemedText>
               {g.alimentos.length > 1 ? (
@@ -90,6 +92,10 @@ const styles = StyleSheet.create({
   },
   horaFila: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 10,
+  },
+  hora: {
+    flex: 1,
   },
 });

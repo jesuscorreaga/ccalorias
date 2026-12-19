@@ -1,6 +1,7 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { ListaAlimentos } from "@/components/diario/lista-alimentos";
+import { MiniaturaFoto } from "@/components/diario/miniatura-foto";
 import { ThemedText } from "@/components/themed-text";
 import { useTheme } from "@/hooks/use-theme";
 import { COMIDAS, type GrupoRegistro } from "@/lib/diario";
@@ -17,11 +18,11 @@ export function TarjetaRegistro({ grupo }: { grupo: GrupoRegistro }) {
         { backgroundColor: theme.backgroundElement, borderColor: theme.border },
       ]}>
       <View style={styles.cabecera}>
-        <Text style={styles.emoji}>{comida?.emoji}</Text>
+        <MiniaturaFoto uri={grupo.fotoUrl} />
         <View style={styles.titulos}>
           <ThemedText style={styles.hora}>{grupo.hora}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            {comida?.nombre}
+            {`${comida?.emoji ?? ""} ${comida?.nombre ?? ""}`.trim()}
           </ThemedText>
         </View>
         <ThemedText themeColor="accent" style={styles.kcal}>
@@ -43,10 +44,7 @@ const styles = StyleSheet.create({
   cabecera: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-  },
-  emoji: {
-    fontSize: 22,
+    gap: 12,
   },
   titulos: {
     flex: 1,
